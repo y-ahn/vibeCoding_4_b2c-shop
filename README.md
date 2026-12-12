@@ -37,7 +37,8 @@ com.vibecoding.shop/
 │   ├── response/           # ApiResponse<T> 공통 응답 포맷
 │   └── util/               # BaseEntity (Audit 자동화)
 ├── infrastructure/
-│   └── config/             # SecurityConfig, QueryDslConfig
+│   ├── config/             # SecurityConfig, QueryDslConfig, OpenApiConfig(Swagger Authorize)
+│   └── security/           # JwtTokenProvider, JwtAuthenticationFilter
 └── domain/
     ├── order/              # 주문 도메인 (핵심)
     │   ├── entity/         # Order(Aggregate), OrderLine, Money, ShippingInfo
@@ -47,7 +48,7 @@ com.vibecoding.shop/
     │   ├── adapter/in/     # REST Controller (Inbound Adapter)
     │   └── adapter/out/    # JPA, Kafka (Outbound Adapter)
     ├── product/            # 상품 도메인 (CQRS + Soft Delete)
-    ├── member/             # 회원 도메인 (Redis 캐싱)
+    ├── member/             # 회원 도메인 (회원가입·로그인(JWT), Redis 캐싱)
     ├── payment/            # 결제 도메인 (전략 패턴)
     └── notification/       # 알림 도메인 (이벤트 리스너)
 ```
@@ -88,6 +89,9 @@ Settings → Build, Execution, Deployment
 ./gradlew bootRun --args='--spring.profiles.active=dev' -x test
 ```
 
+> 앱이 시작되면 Flyway가 DB 스키마(V1)와 **샘플 상품 5개(V2)** 를 자동으로 만듭니다.
+> Kafka는 켜지 않아도 됩니다(Outbox 이벤트는 DB에만 쌓입니다).
+
 ### STEP 6 — 실행 확인
 ```
 http://localhost:8080/actuator/health   → {"status":"UP"}
@@ -109,6 +113,31 @@ STEP 7: GET  /api/v1/orders/me         → 내 주문 목록 (CQRS)
 STEP 8: DELETE /api/v1/orders/{id}     → 주문 취소 (보상 트랜잭션)
 ```
 
+### 요청 예시
+
+```jsonc
+// STEP 1 회원가입 (비밀번호 8~20자)
+{ "email": "test@test.com", "password": "password1234", "name": "테스터" }
+
+// STEP 2 로그인 → data.accessToken 을 복사해서 Authorize 🔒 에 붙여넣기 (Bearer 는 자동으로 붙음)
+{ "email": "test@test.com", "password": "password1234" }
+
+// STEP 5 주문 생성 (productId 1~5 = 샘플 상품)
+{
+  "items": [ { "productId": 1, "quantity": 2 }, { "productId": 3, "quantity": 1 } ],
+  "receiverName": "홍길동", "receiverPhone": "010-1234-5678",
+  "city": "서울", "street": "테헤란로 1", "zipCode": "06000"
+}
+
+// STEP 6 결제 (orderId 와 amount 는 STEP 5 응답의 orderId / totalAmount)
+{ "orderId": 1, "amount": 197000, "paymentMethod": "CARD" }   // 또는 "KAKAO_PAY"
+```
+
+**확인 포인트**
+- 주문 생성 직후 상태는 `PAYMENT_WAITING`, 결제 후 `PREPARING` 으로 바뀝니다.
+- 재고보다 많이 주문하면 400 + "상품 재고가 부족합니다" 이고 재고는 그대로입니다.
+- 주문을 취소하면 차감됐던 재고가 복구됩니다(보상 트랜잭션).
+
 ---
 
 ## ❗ 자주 발생하는 에러 & 해결법
@@ -119,6 +148,9 @@ STEP 8: DELETE /api/v1/orders/{id}     → 주문 취소 (보상 트랜잭션)
 | `cannot find symbol QOrder` | `./gradlew compileJava` 먼저 실행 |
 | `Lombok getter 없음` | IntelliJ Annotation Processors 활성화 |
 | `sourceCompatibility 에러` | gradle-wrapper.properties Gradle 8.5 확인 |
+| `403 Forbidden` (주문·결제·내정보) | 로그인 후 받은 토큰을 Swagger Authorize 🔒 에 등록 |
+| `Flyway migration failed` | `docker rm -f shop-mysql` 후 `docker compose up -d mysql redis` 로 새 DB 생성 |
+| `/actuator/health` 가 DOWN | Redis 가 꺼져 있는지 확인 (`docker compose up -d redis`) |
 
 ---
 
