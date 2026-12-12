@@ -27,6 +27,13 @@ public class GlobalExceptionHandler {
         return ResponseEntity.badRequest().body(ApiResponse.validationError(errors));
     }
 
+    /** 재고 부족, 잘못된 주문 상태 등 업무 규칙 위반 → 400 */
+    @ExceptionHandler({IllegalStateException.class, IllegalArgumentException.class})
+    public ResponseEntity<ApiResponse<Void>> handleBadRequest(RuntimeException e) {
+        log.warn("[BadRequest] {}", e.getMessage());
+        return ResponseEntity.badRequest().body(ApiResponse.error("BAD_REQUEST", e.getMessage()));
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiResponse<Void>> handleException(Exception e) {
         log.error("[UnexpectedException] ", e);

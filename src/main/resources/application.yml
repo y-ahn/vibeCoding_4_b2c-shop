@@ -70,6 +70,7 @@ springdoc:
 logging:
   level:
     com.vibecoding: DEBUG
+    org.apache.kafka.clients.NetworkClient: ERROR   # 로컬에 Kafka가 없어도 연결 경고를 숨긴다
 
 ---
 spring:
