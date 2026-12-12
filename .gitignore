@@ -9,3 +9,6 @@ src/main/generated/
 logs/
 *.log
 nginx/ssl/
+
+# Gradle wrapper jar must be tracked
+!gradle/wrapper/gradle-wrapper.jar
