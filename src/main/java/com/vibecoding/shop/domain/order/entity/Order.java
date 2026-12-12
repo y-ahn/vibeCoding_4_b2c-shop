@@ -41,7 +41,7 @@ public class Order extends AbstractAggregateRoot<Order> {
     private Long memberId;  // Member Aggregate는 ID로만 참조
 
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true)
-    @JoinColumn(name = "order_id")
+    @JoinColumn(name = "order_id", nullable = false)   // NOT NULL FK — 자식 INSERT 시 order_id 를 함께 저장
     private List<OrderLine> orderLines = new ArrayList<>();
 
     @Embedded

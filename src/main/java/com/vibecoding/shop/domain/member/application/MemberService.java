@@ -1,6 +1,9 @@
 package com.vibecoding.shop.domain.member.application;
 
+import com.vibecoding.shop.domain.member.dto.LoginCommand;
 import com.vibecoding.shop.domain.member.dto.SignUpCommand;
+import com.vibecoding.shop.domain.member.dto.TokenResponse;
+import com.vibecoding.shop.infrastructure.security.JwtTokenProvider;
 import com.vibecoding.shop.domain.member.dto.MemberResponse;
 import com.vibecoding.shop.domain.member.entity.Member;
 import com.vibecoding.shop.domain.member.adapter.out.persistence.MemberJpaRepository;
@@ -16,6 +19,7 @@ public class MemberService {
 
     private final MemberJpaRepository memberRepo;
     private final PasswordEncoder     passwordEncoder;
+    private final JwtTokenProvider    tokenProvider;
 
     public MemberResponse signUp(SignUpCommand command) {
         if (memberRepo.existsByEmail(command.email()))
@@ -29,6 +33,15 @@ public class MemberService {
         Member saved = memberRepo.save(member);
         log.info("회원가입 완료. memberId={}", saved.getId());
         return MemberResponse.from(saved);
+    }
+
+    /** 로그인 — 이메일/비밀번호 확인 후 액세스 토큰 발급 */
+    @Transactional(readOnly = true)
+    public TokenResponse login(LoginCommand command) {
+        Member member = memberRepo.findByEmail(command.email())
+            .filter(m -> passwordEncoder.matches(command.password(), m.getPassword()))
+            .orElseThrow(() -> new IllegalStateException("이메일 또는 비밀번호가 올바르지 않습니다."));
+        return TokenResponse.bearer(tokenProvider.createAccessToken(member.getId(), member.getRole().name()));
     }
 
     @Cacheable(value = "member", key = "#memberId")
